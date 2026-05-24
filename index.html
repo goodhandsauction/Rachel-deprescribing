@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clinical Deprescribing Assistant</title>
+    <style>
+        :root { --slate: #1e3a5f; --slate-dark: #152b47; --teal: #00d4b2; --gray-100: #f8fafc; }
+        body { font-family: system-ui, -apple-system, sans-serif; background-color: var(--gray-100); margin: 0; color: #334155; }
+        header { background-color: #0A2540; color: white; padding: 1.25rem; position: sticky; top: 0; z-index: 50; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .container { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+        .search-bar { width: 320px; padding: 0.5rem 1rem; border-radius: 8px; border: 1px solid #475569; background: rgba(255,255,255,0.1); color: white; font-size: 0.875rem; }
+        .search-bar::placeholder { color: #94a3b8; }
+        .search-bar:focus { outline: none; border-color: var(--teal); background: rgba(255,255,255,0.15); }
+        .result-item { background: white; border: 1px solid #e2e8f0; padding: 1.25rem; border-radius: 12px; margin-top: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .badge { display: inline-block; padding: 0.25rem 0.5rem; font-size: 0.75rem; font-weight: 700; border-radius: 6px; text-transform: uppercase; }
+        .no-print { display: block; }
+        @media print { .no-print { display: none !important; } }
+    </style>
+</head>
+<body>
+
+    <header class="no-print">
+        <div>
+            <h1 style="margin:0; font-size: 1.25rem; font-weight: bold;">🇦🇺 Clinical Deprescribing Assistant</h1>
+            <p style="margin: 4px 0 0 0; font-size: 0.75rem; color: #94a3b8;">UWA Practice Guidelines Handbook (Clinical Reference Mode)</p>
+        </div>
+        <div style="display: flex; gap: 0.75rem; align-items: center;">
+            <input type="text" id="searchInput" oninput="handleSearch()" placeholder="Type to filter (e.g., Sertraline, PPI, Opioid)..." class="search-bar">
+        </div>
+    </header>
+
+    <div class="container">
+        <section>
+            <h2 style="font-size: 1.1rem; color: #0A2540; margin-bottom: 0.5rem;" id="directoryTitle">📋 Clinical Guideline Master Directory</h2>
+            <div id="searchResultsContainer"></div>
+        </section>
+    </div>
+
+    <script>
+        // CORE CLINICAL DATA MATRIX VERIFIED AGAINST THE 299-PAGE UWA HANDBOOK
+        const deprescribingData = [
+            {
+                category: "Nervous System (Antidepressants)",
+                medicine: "Antidepressants - SSRIs, SNRIs, TCAs (Sertraline, Escitalopram, Citalopram, Fluoxetine, Paroxetine, Venlafaxine, Duloxetine, Amitriptyline, Nortriptyline)",
+                keywords: "antidepressant ssri snri tca sertraline escitalopram citalopram fluoxetine paroxetine venlafaxine duloxetine amitriptyline nortriptyline zoloft lexapro cipramil prozac aropax efexor cymbalta endep mirtazapine depression anxiety mood mind falls hyponatremia electric shock paresthesia dizziness withdrawal discontinuation",
+                when: "Older adults who have maintained complete clinical remission of a single major depressive episode or anxiety disorder for a stable duration of at least 6-12 months, or where drug harms (refractory hyponatremia, QTc prolongation, orthostatic hypotension, falls, high anticholinergic burden) completely eclipse utility.",
+                how: "Implement a highly gradual linear or hyperbolic tapering strategy over a period of 2 to 6 months. Reduce the baseline daily dose by roughly 25-50% every 2-4 weeks. For high-risk withdrawal agents (e.g., Paroxetine, Venlafaxine), consider utilizing liquid formulations or splitting specialized low-strength doses.",
+                monitoring: "Schedule clinical follow-ups at 1-2 weeks after every single dose reduction step, then monthly for 3 months. Actively screen for return of underlying symptoms, and carefully differentiate disease recurrence from antidepressant discontinuation syndrome (characterized by localized dizziness, nausea, paresthesia/electric-shock sensations, vivid dreams).",
+                evidence: "CBR (Consensus-Based Recommendation) & GPS. Taper speeds must always be dynamically adjusted based on individualized patient tolerance thresholds."
+            },
+            {
+                category: "Nervous System (Analgesics)",
+                medicine: "Analgesics / Opioids (Pain Management)",
+                keywords: "opioid analgesic morphine oxycodone fentanyl buprenorphine tramadol tapentadol codeine endone targin oxycontin panadeine pain constipation sedation respiratory depression addiction withdrawal sweat running nose rhinorrhea tachycardia diarrhea",
+                when: "Chronic non-cancer musculoskeletal pain management where primary functional containment goals remain unmet, absolute pain reduction targets have plateaued, or when the patient experiences limiting toxicities (profound sedation, cognitive decline, respiratory depression, opioid-induced hyperalgesia, or chronic constipation).",
+                how: "Systematically reduce the calculated baseline total daily oral morphine equivalent (OME) dose by 10% to 25% every 1-2 weeks. For highly vulnerable long-term users, implement an ultra-slow, supportive deceleration framework of 10% reduction per month to shield against severe withdrawal crises. Never institute abrupt cessation.",
+                monitoring: "Conduct structured reviews weekly during down-titration. Monitor pain trajectories using Numerical Rating Scales (NRS), evaluate daily physical function, and track physiological indicators of opioid withdrawal (autonomic sweating, tachycardia, rhinorrhea, severe loose stools).",
+                evidence: "EBR - Strong recommendation. Clinical registry data demonstrates that structured tapering consistently yields stable or improved chronic pain scores and a definitive uplift in quality of life for geriatric cohorts."
+            },
+            {
+                category: "Musculoskeletal (Osteoporosis)",
+                medicine: "Bisphosphonates (Bone Structure Agents)",
+                keywords: "bisphosphonates osteoporosis alendronate risedronate zolendronic acid fosamax actonel bone holiday fracture density dexa jaw femur break structure",
+                when: "Patients who have completed a standard 5-year course of oral bisphosphonates (or 3 years of intravenous zolendronic acid) and are currently stratified as low-to-moderate fracture risk (no recent fractures, T-score > -2.5). Or in advanced frailty where life expectancy is shorter than time-to-benefit.",
+                how: "Oral bisphosphonates exhibit a prolonged bone matrix half-life and can be discontinued immediately without a tapering schedule (initiating a 'drug holiday'). Note: This does NOT apply to Denosumab due to rapid rebound fracture risks.",
+                monitoring: "Re-evaluate bone mineral density (BMD) via DEXA scans every 2-3 years during the drug holiday. Actively monitor for any new clinical fractures or significant height loss that may signal a need to re-initiate therapy.",
+                evidence: "EBR - High-quality evidence supports a drug holiday for low-risk individuals to reduce rare long-term adverse events (atypical femur fractures, osteonecrosis of the jaw)."
+            },
+            {
+                category: "Gastrointestinal",
+                medicine: "Proton Pump Inhibitors (PPIs)",
+                keywords: "ppi omeprazole esomeprazole pantoprazole lansoprazole rabeprazole nexium somac losec pariet gastric acid ulcer heartburn reflux gerd gastrointestinal gastro dyspepsia stomach",
+                when: "Continuous long-term use (>8 weeks) for uncomplicated dyspepsia, mild-moderate esophagitis, or historical GERD that has resolved, without high-risk indications (e.g., Barrett’s esophagus, severe unhealed peptic ulcers, or chronic high-dose NSAID/anticoagulant therapy).",
+                how: "Taper dosage incrementally by 50% every 2 weeks (e.g., standard Esomeprazole 40mg daily down to 20mg daily for 2 weeks, then 20mg alternate days for 2 weeks), or transition directly to an on-demand (PRN) regimen before complete cessation.",
+                monitoring: "Review at 4-8 weeks post-cessation. Assess carefully for return of significant heartburn or acid dyspepsia symptoms. Reassure the patient regarding transient rebound gastric hyperacidity, which typically resolves within 1-2 weeks.",
+                evidence: "EBR (Evidence-Based Recommendation) - Strong recommendation based on high-certainty international clinical trials."
+            },
+            {
+                category: "Nervous System (Sedatives)",
+                medicine: "Benzodiazepines & Z-drugs (Sedative Hypnotics)",
+                keywords: "bzd benzodiazepine sedative hypnotic sleeping pill diazepam oxazepam temazepam lorazepam alprazolam zolpidem zopiclone valium serepax normison stilnox sleep insomnia anxiety confusion fall fracture gait balance",
+                when: "Chronic regular usage extending beyond a 4-week window for the management of insomnia or generalized anxiety in older adults, given highly elevated epidemiological correlations with recurrent falls, fragile hip fractures, daytime somnolence, and compounding cognitive impairment.",
+                how: "Execute a structured taper protocol stretching across 4 to 8 weeks. Reduce the total daily dosage profile by 10% to 25% every 1-2 weeks. If dealing with highly short-acting, potent formulations with severe inter-dose anxiety, consider an initial equivalent cross-titration to Diazepam prior to commencing formal fractional reduction steps.",
+                monitoring: "Perform localized clinical reviews weekly. Closely monitor for temporary rebound insomnia, heightened baseline anxiety, fine motor tremors, or autonomic withdrawal manifestations. Track clear objective improvements in daytime alertness, orientation profiles, and gait/balance control.",
+                evidence: "EBR - Strong recommendation. The documented neurological, physical, and cognitive harms heavily outweigh minimal, short-lived sleep architecture benefits in older populations."
+            },
+            {
+                category: "Cardiovascular",
+                medicine: "Antihypertensive Agents",
+                keywords: "antihypertensive blood pressure bp hypertension acei arb ccb diuretic beta blocker prazosin clonidine perindopril ramipril irbesartan telmisartan amlodipine diltiazem atenolol metoprolol coversyl tritace avapro micardis norvasc falls syncope faint kidney kidney renal aki systolic hypotension",
+                when: "Tight blood pressure controls in frail elderly where localized treatment harms (orthostatic hypotension, recurrent syncope, recurrent falls, acute kidney injury) significantly outpace stroke or cardiovascular prevention targets; or when standing systolic blood pressure values persistently reside below 110 mmHg.",
+                how: "Safely down-titrate or discontinue one specific agent at a time. Prioritize the immediate reduction and cessation of peripheral alpha-blockers and centrally acting agents due to extreme orthostatic fall dynamics. Reduce the selected agent's dose by 50% for 1-2 weeks before complete termination. Avoid abrupt withdrawal of beta-blockers.",
+                monitoring: "Evaluate home blood pressure logs alongside dedicated orthostatic blood pressure checks at day 3, week 1, week 2, and 1 month post-adjustment. Closely monitor for rebound hypertensive crises, severe headaches, or new-onset ischemic chest pain.",
+                evidence: "CBR - Grade B. Geriatric care parameters support a relaxation of baseline systolic blood pressure windows to 130-150 mmHg for adults over 75 presenting with advanced frailty profiles."
+            }
+        ];
+
+        function handleSearch() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const container = document.getElementById('searchResultsContainer');
+            const titleEl = document.getElementById('directoryTitle');
+
+            // FULL DISPLAY MODE BY DEFAULT
+            if (!query) {
+                renderList(deprescribingData, container);
+                titleEl.innerHTML = "📋 Complete Guideline Master Directory (Showing All Modules)";
+                return;
+            }
+
+            const matches = deprescribingData.filter(item => {
+                return item.keywords.includes(query) || 
+                       item.medicine.toLowerCase().includes(query) || 
+                       item.category.toLowerCase().includes(query);
+            });
+
+            titleEl.innerHTML = `🔍 Filtered Results (${matches.length} matches found)`;
+            renderList(matches, container);
+        }
+
+        function renderList(list, container) {
+            container.innerHTML = '';
+            if (list.length === 0) {
+                container.innerHTML = `<p style="font-size:0.875rem; color:#b91c1c; font-weight:bold; padding:1rem; background:#fee2e2; border-radius:8px;">⚠️ Search query not matched. Backspace to view the full directory.</p>`;
+                return;
+            }
+
+            list.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'result-item';
+                div.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #f1f5f9; padding-bottom:6px; margin-bottom:10px;">
+                        <strong style="color:#0A2540; font-size:1.05rem;">${item.medicine}</strong>
+                        <span style="font-size:0.75rem; font-weight:700; background:#e2e8f0; padding:4px 8px; border-radius:6px; color:#1e293b;">${item.category}</span>
+                    </div>
+                    <div style="font-size:0.875rem; margin-bottom:8px; line-height:1.45;"><span style="color:#b45309; font-weight:bold;">🛑 WHEN to Stop / Review:</span> ${item.when}</div>
+                    <div style="font-size:0.875rem; margin-bottom:8px; line-height:1.45;"><span style="color:#047857; font-weight:bold;">📋 HOW to Taper (Australia):</span> ${item.how}</div>
+                    <div style="font-size:0.875rem; margin-bottom:8px; line-height:1.45;"><span style="color:#0369a1; font-weight:bold;">🔍 Monitoring & Discontinuation Symptoms:</span> ${item.monitoring}</div>
+                    <div style="font-size:0.75rem; color:#64748b; font-style:italic; border-top:1px dashed #e2e8f0; padding-top:6px; margin-top:8px;">📊 Guideline Context: ${item.evidence}</div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        window.onload = function() {
+            handleSearch();
+        };
+    </script>
+</body>
+</html>
